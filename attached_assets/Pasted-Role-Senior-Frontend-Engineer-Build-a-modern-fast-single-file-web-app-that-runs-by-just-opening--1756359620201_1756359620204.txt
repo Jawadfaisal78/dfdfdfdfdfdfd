@@ -1,0 +1,95 @@
+Role: Senior Frontend Engineer. Build a modern, fast, single-file web app that runs by just opening index.html (no build tools, no server, no frameworks). All HTML, CSS, and JS must live inside one index.html file. The app downloads from valid direct links, and handles YouTube URLs only via an optional, user-provided external service endpoint.
+
+App name: FlashFetch Web
+Target: Modern browsers (Chrome/Edge latest preferred). Must still open and work via file:// by double-clicking index.html (no localhost required). Do not require Service Workers or HTTPS for core features.
+
+Legal/compliance:
+- Do NOT implement direct YouTube downloading in-browser.
+- Provide a Settings field “External Download Service URL”. If present, POST the YouTube URL there and expect a JSON with a CORS-enabled direct file URL; otherwise show a clear “Not supported without external service” dialog.
+- Fully support in-browser downloads for direct HTTP(S) file URLs (e.g., .mp4, .mov, .mp3, .mkv, .zip, .pdf) when CORS and Accept-Ranges are available.
+
+Product requirements:
+1) Core flow
+- Single home view with URL field, “Paste” (clipboard), and “Download” button.
+- On submit: validate URL, detect source (Direct vs YouTube vs Unknown).
+- For Direct: probe headers with HEAD (if CORS), else GET with Range: bytes=0-0 to infer content-length/type; gracefully handle CORS failures.
+- Show metadata card (filename, type, size if known). Let user edit filename before start.
+- Queue the task and show a persistent progress row.
+
+2) Speed & reliability (browser-safe)
+- Segmented parallel downloading using Fetch with Range requests when server supports Accept-Ranges and CORS. Default 4 segments; configurable 1–8. Merge segments into a single Blob stream.
+- Single-stream fallback if server denies ranges. Last-resort fallback: native download via hidden <a download> (limited progress/control).
+- Resume support (best-effort):
+  - Maintain a segment map in IndexedDB (fileId -> received ranges).
+  - On refresh/reopen, attempt to resume missing ranges if the original URL and ETag/last-modified still match.
+- Memory-aware:
+  - If File System Access API is available, offer “Save As…” before download and stream chunks directly to disk via writable streams.
+  - Otherwise, keep chunks in memory and finalize with a Blob; warn when size is likely to exceed safe memory threshold (>1.5 GB).
+- Reliability:
+  - Exponential backoff retry (3 attempts) per segment.
+  - Pause/resume per task (abort controllers).
+  - Live stats: instantaneous speed, moving average speed, ETA, total/received bytes.
+
+3) UX/UI (modern + professional)
+- Clean, premium look with Material-leaning styles (not a library): glassmorphism cards, subtle shadows, smooth progress animations (60fps).
+- Tabs (pure CSS/JS): Home (New), Queue (Active), Library (Completed), Settings.
+- Clipboard watcher (opt-in): show a non-intrusive “Paste URL” prompt when a valid URL is detected.
+- Light/Dark themes with a deep teal + indigo accent default; system-preference aware.
+- Responsive layout: mobile-first, works great on small screens.
+
+4) Settings
+- Max parallel segments (1–8).
+- Filename pattern: {host_or_title}_{yyyyMMdd_HHmm}.
+- External Download Service URL (for YouTube and other restricted platforms).
+- Language: English / Urdu (RTL-aware).
+- “Use File System Access when available” toggle.
+- Clear cache (IndexedDB) and test notification buttons.
+
+5) File handling
+- Prefer File System Access API to stream to disk when supported (Chrome/Edge). Show graceful fallback path for other browsers.
+- On completion: provide “Open file” (via object URL or saved handle), and “Save As…” if not already saved.
+- Library tab lists completed items with persistent metadata (name, size, date, source URL, hash if computed).
+
+6) Notifications
+- Web Notifications for progress and completion (request permission on-demand). Fallback to in-page toasts/snackbars.
+
+7) Architecture (no build tools)
+- Single index.html with:
+  - <style> for all CSS.
+  - <script type="module"> for all JS (ES2020).
+- Modules (in-file) organized as IIFEs or module-scoped sections:
+  - DownloadEngine: SegmentedStrategy (Range + parallel) and SingleStreamStrategy.
+  - Adapters: DirectSourceAdapter (in-app), ExternalServiceAdapter (POST to user endpoint for YouTube).
+  - Storage: IndexedDB wrapper for segment maps and library entries.
+  - UI: stateful components (URL form, queue rows, settings, toasts).
+  - Utils: URL validation, header parsing, humanized size/time, moving average speed.
+- No external libraries unless via CDN and only if truly necessary (avoid if possible).
+
+8) Validation & parsing
+- Strict URL validator (http/https only). Detect likely YouTube patterns and route to ExternalServiceAdapter if endpoint is set; else show policy dialog.
+- Header parsing: Content-Disposition filename; fallback to URL path basename.
+- ETag/Last-Modified capture for safe resume.
+
+9) Localization & accessibility
+- EN/UR dictionaries inline as JS objects; toggle updates UI live. Implement RTL for Urdu.
+- Keyboard navigation, focus states, ARIA labels for controls and progress.
+
+10) Quality & constraints
+- In-page diagnostics panel (collapsible): logs of segment retries, CORS/range capability, chosen strategy.
+- Handle tab visibility changes: throttle UI updates but keep downloads running.
+- Document limitations: if CORS is absent, progress control/segmentation may be unavailable; offer native download fallback.
+
+Deliverables:
+- One self-contained index.html with embedded CSS and JS (no external build or server).
+- At the top of the file, include a concise README comment explaining:
+  - How segmented downloads work and fallbacks.
+  - How to configure the External Download Service (sample POST schema and expected JSON with directUrl).
+  - Browser support notes (File System Access, Notifications, IndexedDB).
+  - Known limitations (CORS, background/tab-closed behavior).
+
+Success criteria:
+- Direct .mp4 or .zip with Accept-Ranges + CORS downloads quickly using parallel segments; pause/resume works within same browser profile; ETA/speed are accurate.
+- If the tab is refreshed, resume continues for unfinished segments when headers match.
+- If CORS/ranges aren’t available, app clearly falls back to single-stream, then to native download, without crashing.
+- YouTube URLs always show a professional dialog and only work when a valid External Service endpoint is configured.
+- App looks premium, responsive, bilingual (EN/UR), and runs by simply opening index.html.

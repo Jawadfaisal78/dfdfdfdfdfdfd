@@ -1,0 +1,67 @@
+Role: Senior Frontend Engineer. Build a modern, fast, single‑file web app in pure HTML, CSS, and JS (no build tools, no frameworks). The entire app must run by simply opening index.html in a browser (via file://). The app should:
+
+1. Support downloading ANY file type via direct HTTP(S) link: video (.mp4, .webm, .mov, .avi), audio (.mp3, .wav), documents (.pdf, .docx, .xlsx), archives (.zip, .rar), images (.jpg, .png, .svg), executables (.exe), APKs, etc.
+2. Handle YouTube URLs by automatically sending them to a built‑in external download API (with valid CORS + JSON response) bundled into the app code, so the user doesn’t need to set it up manually. This API should return a direct downloadable file URL for the requested YouTube video.
+
+Built‑in External Service:
+- Use a public, free API endpoint for YouTube to direct‑link conversion that supports CORS.
+- The API must accept GET or POST with a YouTube URL parameter and return JSON like: `{ "directUrl": "https://..." , "filename": "..." }`.
+- Integrate API calls in the app so YouTube links work instantly without any extra configuration by the user.
+- If API fails (rate‑limit/down), show a professional error popup with retry advice.
+
+Core flow:
+- One clean home view with: URL input, “Paste” (clipboard), and “Download” button.
+- Detect link type: Direct download / YouTube / Unsupported.
+- For Direct download: HEAD request (if CORS) to get Content‑Type, Content‑Length, filename; fallback to basename if no CORS.
+- Show a metadata preview (file type icon, name, size if available).
+- On “Start Download”: attempt segmented parallel download (4 default, adjustable), merge into Blob, save via File System Access API or trigger `<a download>` fallback.
+
+Download engine:
+- Parallel chunked downloads using Fetch + Range headers when supported (resume, pause, retry per chunk).
+- Fallback to single‑stream download if chunked fails.
+- Live stats: speed, ETA, bytes downloaded vs total.
+- Pause/Resume per file.
+- Queue multiple downloads.
+
+YouTube handling:
+- When a YouTube URL is entered, send it directly to the built‑in API endpoint (CORS‑enabled).
+- On success: get `directUrl` and `filename` from response and pass to same download engine.
+- On failure: show “Cannot download this video now — please try later” dialog.
+
+UI/UX:
+- Material‑inspired design in pure CSS; glassmorphism cards for metadata; responsive mobile/desktop layout.
+- Tabs: Home (New download), Queue (Active), Completed, Settings.
+- Clipboard watcher (opt‑in).
+- Light/Dark mode toggle.
+- Bilingual EN/UR with live switch + RTL for Urdu.
+- Professional animations for progress bars.
+
+Settings:
+- Max parallel segments (1–8).
+- Default filename pattern `{title}_{yyyyMMdd_HHmm}`.
+- Toggle: “Use File System Access API if available”.
+- Clear cache / downloads list.
+- Built‑in API URL should be editable in Settings in case the user wants to replace it.
+
+File handling:
+- Offer “Save As…” before download when File System Access API is available (stream chunks directly to disk).
+- Completed tab shows history with Open/Share/Delete.
+- Store history in IndexedDB.
+
+Notifications:
+- Web Notifications for completion (permission on demand) and in‑page toast fallback.
+
+Architecture:
+- Single index.html containing embedded CSS in `<style>` and ES modules in `<script type="module">` tags.
+- Modules (in‑file) for DownloadEngine, APIAdapters (Direct, YouTube), Storage, UI components, Utils.
+
+Top‑of‑file README comment:
+- Explain how to run: double‑click index.html.
+- Describe built‑in YouTube API usage, response format, and fallback.
+- Mention limitations: requires CORS for progress control; large files in memory may be limited without File System Access API.
+
+Success criteria:
+- Direct links of any supported type download at high speed with progress.
+- YouTube links work out‑of‑the‑box via bundled API.
+- UI is polished, bilingual, and responsive.
+- Runs without any server — just open index.html and it works.
